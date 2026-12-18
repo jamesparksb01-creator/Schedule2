@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>주요 일정 관리</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    body { font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 상단 헤더 & 메인 네비게이션 (홈 - 입력 - 달력) -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold shadow-sm shrink-0">일</div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 truncate">주요 일정 관리</h1>
+          <p id="header-today-label" class="text-xs text-slate-500 truncate"></p>
+        </div>
+      </div>
+
+      <nav class="flex items-center bg-slate-100 p-1 rounded-xl shrink-0">
+        <button id="tab-home" onclick="switchTab('home')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-white text-indigo-600 shadow-sm">홈</button>
+        <button id="tab-input" onclick="switchTab('input')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">입력</button>
+        <button id="tab-calendar" onclick="switchTab('calendar')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">달력</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 메인 컨텐츠 영역 (좌우 스와이프 지원) -->
+  <main id="main-content" class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 space-y-6">
+
+    <!-- ================= 1. 홈 화면 ================= -->
+    <section id="view-home" class="space-y-5">
+      <!-- 오늘 일정 요약 카드 -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">오늘 일정</h2>
+            <p id="home-today-date" class="text-xs text-slate-500 mt-0.5"></p>
+          </div>
+          <span id="home-today-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">0건</span>
+        </div>
+        <div id="home-today-list" class="space-y-2"></div>
+      </div>
+
+      <!-- 내일 일정 요약 카드 -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">내일 일정</h2>
+            <p id="home-tomorrow-date" class="text-xs text-slate-500 mt-0.5"></p>
+          </div>
+          <span id="home-tomorrow-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">0건</span>
+        </div>
+        <div id="home-tomorrow-list" class="space-y-2"></div>
+      </div>
+
+      <!-- 다가오는 주요 일정 (2주 이내: 비정기·기간 일정, 기념일, 공휴일 / 정기 일정 제외) -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-base font-extrabold text-slate-900">다가오는 주요 일정</h2>
+          <span id="home-upcoming-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">0건</span>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">앞으로 2주 이내 비정기 · 기간 일정 · 기념일 · 공휴일 · 연휴 (정기 일정 제외)</p>
+        <div id="home-upcoming-list" class="space-y-2"></div>
+      </div>
+
+      <!-- 공휴일 표시 국가 설정 (하나만 표시 → 클릭 시 전세계 국가 선택 모달) -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-2">
+        <span class="text-xs font-bold text-slate-600">공휴일 표시 국가</span>
+        <button type="button" onclick="openCountryModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition flex items-center gap-1.5">
+          <span id="hc-selected-label">대한민국 (한국)</span>
+          <span class="text-[10px]">▼</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ================= 2. 입력 화면 ================= -->
+    <section id="view-input" class="hidden">
+      <!-- Sub Tabs: 비정기 일정 / 정기 일정 / 기념일 -->
+      <div class="grid grid-cols-3 gap-1.5 sm:gap-2 p-1.5 bg-white border border-slate-200 rounded-2xl shadow-sm mb-5">
+        <button id="subtab-onetime" onclick="switchInputSubTab('onetime')" class="py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+          <span class="truncate">비정기 일정</span>
+        </button>
+        <button id="subtab-recurring" onclick="switchInputSubTab('recurring')" class="py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:bg-slate-50 border border-transparent">
+          <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-indigo-500 shrink-0"></span>
+          <span class="truncate">정기 일정</span>
+        </button>
+        <button id="subtab-anniversary" onclick="switchInputSubTab('anniversary')" class="py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:bg-slate-50 border border-transparent">
+          <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-pink-500 shrink-0"></span>
+          <span class="truncate">기념일</span>
+        </button>
+      </div>
+
+      <!-- ===== 2A. 비정기 · 기간 일정 ===== -->
+      <div id="panel-onetime" class="space-y-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+          <h3 id="onetime-form-title" class="text-sm font-extrabold text-slate-900 mb-3">비정기 · 기간 일정 등록</h3>
+          <form onsubmit="saveOnetime(event)" class="space-y-3">
+            <input type="hidden" id="ot-id" />
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">일정 제목</label>
+              <input id="ot-title" type="text" required placeholder="예: 출장 / 팀 회식" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <!-- 일자를 시간 위에 배치 -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">시작일</label>
+                <input id="ot-date" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">종료일 (선택)</label>
+                <input id="ot-end-date" type="date" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 items-stretch">
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-center">
+                <label class="block text-xs font-bold text-slate-600 mb-2">시간 범위 (선택)</label>
+                <input id="ot-time-range" type="text" placeholder="예: 1000-0250+1 또는 0900-1030" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <p class="text-[11px] text-slate-400 mt-1">HHMM-HHMM 또는 다음 날 종료 시 뒤에 +1 붙이기</p>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-center">
+                <label class="block text-xs font-bold text-slate-600 mb-2">장소 (선택)</label>
+                <input id="ot-location" type="text" placeholder="예: 서울 본사 / Zoom" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button type="button" id="ot-cancel-btn" onclick="resetOnetimeForm()" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">취소</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm">비정기 일정 저장</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-extrabold text-slate-900">등록된 비정기 · 기간 일정</h3>
+            <span id="onetime-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">0건</span>
+          </div>
+          <div id="onetime-list" class="space-y-2.5"></div>
+          <!-- 지난 일정 접기/펼치기 -->
+          <div id="past-onetime-wrapper" class="hidden mt-4 pt-3 border-t border-slate-100">
+            <button type="button" onclick="togglePastOnetime()" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-600 flex items-center justify-between transition">
+              <span id="past-onetime-label">지난 일정 보기 (0건)</span>
+              <span id="past-onetime-arrow">▼</span>
+            </button>
+            <div id="past-onetime-list" class="hidden space-y-2 mt-2.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 2B. 정기 일정 ===== -->
+      <div id="panel-recurring" class="hidden space-y-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+          <h3 id="recurring-form-title" class="text-sm font-extrabold text-slate-900 mb-3">정기 일정 등록</h3>
+          <form onsubmit="saveRecurring(event)" class="space-y-3">
+            <input type="hidden" id="rc-id" />
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">일정 제목</label>
+              <input id="rc-title" type="text" required placeholder="예: 주간 경영 회의" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">반복 주기</label>
+                <select id="rc-freq" onchange="toggleRecurringFields()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="weekly">매주</option>
+                  <option value="daily">매일</option>
+                  <option value="monthly">매월</option>
+                </select>
+              </div>
+              <div id="rc-weekday-wrap">
+                <label class="block text-xs font-bold text-slate-600 mb-1">요일</label>
+                <select id="rc-weekday" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="1">월요일</option>
+                  <option value="2">화요일</option>
+                  <option value="3">수요일</option>
+                  <option value="4">목요일</option>
+                  <option value="5">금요일</option>
+                  <option value="6">토요일</option>
+                  <option value="0">일요일</option>
+                </select>
+              </div>
+              <div id="rc-monthday-wrap" class="hidden">
+                <label class="block text-xs font-bold text-slate-600 mb-1">매월 일자</label>
+                <input id="rc-monthday" type="number" min="1" max="31" value="1" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 items-stretch">
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-center">
+                <label class="block text-xs font-bold text-slate-600 mb-2">시간 범위 (선택)</label>
+                <input id="rc-time-range" type="text" placeholder="예: 1000-0250+1 또는 0900-1030" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <p class="text-[11px] text-slate-400 mt-1">HHMM-HHMM 또는 다음 날 종료 시 뒤에 +1 붙이기</p>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-center">
+                <label class="block text-xs font-bold text-slate-600 mb-2">장소 (선택)</label>
+                <input id="rc-location" type="text" placeholder="예: 대회의실 A / Zoom" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button type="button" id="rc-cancel-btn" onclick="resetRecurringForm()" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">취소</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm">정기 일정 저장</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-extrabold text-slate-900">등록된 정기 일정</h3>
+            <span id="recurring-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">0건</span>
+          </div>
+          <div id="recurring-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- ===== 2C. 기념일 ===== -->
+      <div id="panel-anniversary" class="hidden space-y-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+          <h3 id="ann-form-title" class="text-sm font-extrabold text-slate-900 mb-3">기념일 등록</h3>
+          <form onsubmit="saveAnniversary(event)" class="space-y-3">
+            <input type="hidden" id="ann-id" />
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">기념일 이름</label>
+              <input id="ann-title" type="text" required placeholder="예: 결혼기념일 / 부모님 생신" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500" />
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">구분</label>
+                <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+                  <button type="button" id="ann-type-solar" onclick="setAnnCalendarType('solar')" class="py-1.5 rounded-lg text-xs font-bold bg-white text-pink-600 shadow-sm">양력</button>
+                  <button type="button" id="ann-type-lunar" onclick="setAnnCalendarType('lunar')" class="py-1.5 rounded-lg text-xs font-bold text-slate-500">음력</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">월</label>
+                <input id="ann-month" type="number" min="1" max="12" required value="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">일</label>
+                <input id="ann-day" type="number" min="1" max="31" required value="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500" />
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button type="button" id="ann-cancel-btn" onclick="resetAnniversaryForm()" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">취소</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-pink-600 hover:bg-pink-700 transition shadow-sm">기념일 저장</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-extrabold text-slate-900">등록된 기념일</h3>
+            <span id="anniversary-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-pink-50 text-pink-700 border border-pink-200">0건</span>
+          </div>
+          <div id="anniversary-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 3. 달력 화면 ================= -->
+    <section id="view-calendar" class="hidden space-y-5">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <button onclick="changeMonth(-1)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 transition">‹</button>
+          <div class="text-center">
+            <h2 id="cal-month-label" class="text-base sm:text-lg font-extrabold text-slate-900"></h2>
+            <button onclick="goToday()" class="text-xs font-bold text-indigo-600 hover:underline mt-0.5">오늘로 이동</button>
+          </div>
+          <button onclick="changeMonth(1)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 transition">›</button>
+        </div>
+
+        <div class="grid grid-cols-7 text-center text-xs font-bold mb-2">
+          <div class="text-rose-500">일</div>
+          <div class="text-slate-500">월</div>
+          <div class="text-slate-500">화</div>
+          <div class="text-slate-500">수</div>
+          <div class="text-slate-500">목</div>
+          <div class="text-slate-500">금</div>
+          <div class="text-blue-500">토</div>
+        </div>
+        <div id="cal-grid" class="grid grid-cols-7 gap-1 sm:gap-1.5"></div>
+      </div>
+
+      <!-- 선택 날짜 상세 일정 -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="selected-date-label" class="text-sm font-extrabold text-slate-900"></h3>
+          <span id="selected-date-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">0건</span>
+        </div>
+        <div id="selected-date-list" class="space-y-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <!-- 전세계 공휴일 국가 선택 모달 -->
+  <div id="country-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[80vh]">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">공휴일 국가 선택</h3>
+        <button type="button" onclick="closeCountryModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="p-3 border-b border-slate-100">
+        <input id="country-search" type="text" oninput="renderCountryOptions()" placeholder="국가명 검색 (예: 일본, 미국, 프랑스)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+      <div id="country-list" class="p-3 overflow-y-auto space-y-1.5 flex-1"></div>
+    </div>
+  </div>
+
+  <script>
+    // 전세계 국가 목록 (가나다 순 정렬, 단일 선택)
+    const WORLD_COUNTRIES = [
+      { code: 'GH', name: '가나' },
+      { code: 'GA', name: '가봉' },
+      { code: 'GY', name: '가이아나' },
+      { code: 'GM', name: '감비아' },
+      { code: 'GT', name: '과테말라' },
+      { code: 'GD', name: '그레나다' },
+      { code: 'GR', name: '그리스' },
+      { code: 'GN', name: '기니' },
+      { code: 'GW', name: '기니비사우' },
+      { code: 'NA', name: '나미비아' },
+      { code: 'NR', name: '나우루' },
+      { code: 'NG', name: '나이지리아' },
+      { code: 'SS', name: '남수단' },
+      { code: 'ZA', name: '남아프리카공화국' },
+      { code: 'NL', name: '네덜란드' },
+      { code: 'NP', name: '네팔' },
+      { code: 'NO', name: '노르웨이' },
+      { code: 'NZ', name: '뉴질랜드' },
+      { code: 'NE', name: '니제르' },
+      { code: 'NI', name: '니카라과' },
+      { code: 'TW', name: '대만' },
+      { code: 'KR', name: '대한민국 (한국)' },
+      { code: 'DK', name: '덴마크' },
+      { code: 'DO', name: '도미니카공화국' },
+      { code: 'DM', name: '도미니카연방' },
+      { code: 'DE', name: '독일' },
+      { code: 'TL', name: '동티모르' },
+      { code: 'LA', name: '라오스' },
+      { code: 'LR', name: '라이베리아' },
+      { code: 'LV', name: '라트비아' },
+      { code: 'RU', name: '러시아' },
+      { code: 'LB', name: '레바논' },
+      { code: 'LS', name: '레소토' },
+      { code: 'RO', name: '루마니아' },
+      { code: 'LU', name: '룩셈부르크' },
+      { code: 'RW', name: '르완다' },
+      { code: 'LY', name: '리비아' },
+      { code: 'LT', name: '리투아니아' },
+      { code: 'LI', name: '리히텐슈타인' },
+      { code: 'MG', name: '마다가스카르' },
+      { code: 'MH', name: '마셜제도' },
+      { code: 'MW', name: '말라위' },
+      { code: 'MY', name: '말레이시아' },
+      { code: 'ML', name: '말리' },
+      { code: 'MX', name: '멕시코' },
+      { code: 'MC', name: '모나코' },
+      { code: 'MA', name: '모로코' },
+      { code: 'MU', name: '모리셔스' },
+      { code: 'MR', name: '모리타니' },
+      { code: 'MZ', name: '모잠비크' },
+      { code: 'ME', name: '몬테네그로' },
+      { code: 'MD', name: '몰도바' },
+      { code: 'MV', name: '몰디브' },
+      { code: 'MT', name: '몰타' },
+      { code: 'MN', name: '몽골' },
+      { code: 'US', name: '미국' },
+      { code: 'MM', name: '미얀마' },
+      { code: 'FM', name: '미크로네시아' },
+      { code: 'VU', name: '바누아투' },
+      { code: 'BH', name: '바레인' },
+      { code: 'BB', name: '바베이도스' },
+      { code: 'VA', name: '바티칸' },
+      { code: 'BS', name: '바하마' },
+      { code: 'BD', name: '방글라데시' },
+      { code: 'VE', name: '베네수엘라' },
+      { code: 'VN', name: '베트남' },
+      { code: 'BE', name: '벨기에' },
+      { code: 'BY', name: '벨라루스' },
+      { code: 'BZ', name: '벨리즈' },
+      { code: 'BA', name: '보스니아 헤르체고비나' },
+      { code: 'BW', name: '보츠와나' },
+      { code: 'BO', name: '볼리비아' },
+      { code: 'BI', name: '부룬디' },
+      { code: 'BF', name: '부르키나파소' },
+      { code: 'BT', name: '부탄' },
+      { code: 'MK', name: '북마케도니아' },
+      { code: 'KP', name: '북한' },
+      { code: 'BG', name: '불가리아' },
+      { code: 'BR', name: '브라질' },
+      { code: 'BN', name: '브루나이' },
+      { code: 'WS', name: '사모아' },
+      { code: 'SA', name: '사우디아라비아' },
+      { code: 'SM', name: '산마리노' },
+      { code: 'ST', name: '상투메 프린시페' },
+      { code: 'SN', name: '세네갈' },
+      { code: 'RS', name: '세르비아' },
+      { code: 'SC', name: '세이셸' },
+      { code: 'LC', name: '세인트루시아' },
+      { code: 'VC', name: '세인트빈센트 그레나딘' },
+      { code: 'KN', name: '세인트키츠 네비스' },
+      { code: 'SO', name: '소말리아' },
+      { code: 'SB', name: '솔로몬제도' },
+      { code: 'SD', name: '수단' },
+      { code: 'SR', name: '수리남' },
+      { code: 'LK', name: '스리랑카' },
+      { code: 'SE', name: '스웨덴' },
+      { code: 'CH', name: '스위스' },
+      { code: 'ES', name: '스페인' },
+      { code: 'SK', name: '슬로바키아' },
+      { code: 'SI', name: '슬로베니아' },
+      { code: 'SY', name: '시리아' },
+      { code: 'SL', name: '시에라리온' },
+      { code: 'SG', name: '싱가포르' },
+      { code: 'AE', name: '아랍에미리트' },
+      { code: 'AM', name: '아르메니아' },
+      { code: 'AR', name: '아르헨티나' },
+      { code: 'IS', name: '아이슬란드' },
+      { code: 'HT', name: '아이티' },
+      { code: 'IE', name: '아일랜드' },
+      { code: 'AZ', name: '아제르바이잔' },
+      { code: 'AF', name: '아프가니스탄' },
+      { code: 'AD', name: '안도라' },
+      { code: 'AL', name: '알바니아' },
+      { code: 'DZ', name: '알제리' },
+      { code: 'AO', name: '앙골라' },
+      { code: 'AG', name: '앤티가 바부다' },
+      { code: 'ER', name: '에리트레아' },
+      { code: 'SZ', name: '에스와티니' },
+      { code: 'EE', name: '에스토니아' },
+      { code: 'EC', name: '에콰도르' },
+      { code: 'ET', name: '에티오피아' },
+      { code: 'SV', name: '엘살바도르' },
+      { code: 'GB', name: '영국' },
+      { code: 'YE', name: '예멘' },
+      { code: 'OM', name: '오만' },
+      { code: 'AT', name: '오스트리아' },
+      { code: 'HN', name: '온두라스' },
+      { code: 'JO', name: '요르단' },
+      { code: 'UG', name: '우간다' },
+      { code: 'UY', name: '우루과이' },
+      { code: 'UZ', name: '우즈베키스탄' },
+      { code: 'UA', name: '우크라이나' },
+      { code: 'IQ', name: '이라크' },
+      { code: 'IR', name: '이란' },
+      { code: 'IL', name: '이스라엘' },
+      { code: 'EG', name: '이집트' },
+      { code: 'IT', name: '이탈리아' },
+      { code: 'IN', name: '인도' },
+      { code: 'ID', name: '인도네시아' },
+      { code: 'JP', name: '일본' },
+      { code: 'JM', name: '자메이카' },
+      { code: 'ZM', name: '잠비아' },
+      { code: 'GQ', name: '적도기니' },
+      { code: 'GE', name: '조지아' },
+      { code: 'CN', name: '중국' },
+      { code: 'CF', name: '중앙아프리카공화국' },
+      { code: 'DJ', name: '지부티' },
+      { code: 'ZW', name: '짐바브웨' },
+      { code: 'TD', name: '차드' },
+      { code: 'CZ', name: '체코' },
+      { code: 'CL', name: '칠레' },
+      { code: 'CM', name: '카메룬' },
+      { code: 'CV', name: '카보베르데' },
+      { code: 'KZ', name: '카자흐스탄' },
+      { code: 'QA', name: '카타르' },
+      { code: 'KH', name: '캄보디아' },
+      { code: 'CA', name: '캐나다' },
+      { code: 'KE', name: '케냐' },
+      { code: 'KM', name: '코모로' },
+      { code: 'CR', name: '코스타리카' },
+      { code: 'CI', name: '코트디부아르' },
+      { code: 'CO', name: '콜롬비아' },
+      { code: 'CG', name: '콩고공화국' },
+      { code: 'CD', name: '콩고민주공화국' },
+      { code: 'CU', name: '쿠바' },
+      { code: 'KW', name: '쿠웨이트' },
+      { code: 'HR', name: '크로아티아' },
+      { code: 'KG', name: '키르기스스탄' },
+      { code: 'KI', name: '키리바시' },
+      { code: 'CY', name: '키프로스' },
+      { code: 'TJ', name: '타지키스탄' },
+      { code: 'TZ', name: '탄자니아' },
+      { code: 'TH', name: '태국' },
+      { code: 'TG', name: '토고' },
+      { code: 'TO', name: '통가' },
+      { code: 'TM', name: '투르크메니스탄' },
+      { code: 'TV', name: '투발루' },
+      { code: 'TN', name: '튀니지' },
+      { code: 'TR', name: '튀르키예' },
+      { code: 'TT', name: '트리니다드 토바고' },
+      { code: 'PA', name: '파나마' },
+      { code: 'PY', name: '파라과이' },
+      { code: 'PK', name: '파키스탄' },
+      { code: 'PG', name: '파푸아뉴기니' },
+      { code: 'PW', name: '팔라우' },
+      { code: 'PE', name: '페루' },
+      { code: 'PT', name: '포르투갈' },
+      { code: 'PL', name: '폴란드' },
+      { code: 'FR', name: '프랑스' },
+      { code: 'FJ', name: '피지' },
+      { code: 'FI', name: '핀란드' },
+      { code: 'PH', name: '필리핀' },
+      { code: 'HU', name: '헝가리' },
+      { code: 'AU', name: '호주' },
+      { code: 'HK', name: '홍콩' }
+    ].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+
+    // 주요 고정 공휴일 및 연휴 (단일 국가 기준)
+    const FIXED_HOLIDAYS = [
+      { country: 'GLOBAL', month: 1, day: 1, title: '신정', isLongHoliday: false },
+      { country: 'KR', month: 3, day: 1, title: '삼일절', isLongHoliday: false },
+      { country: 'GLOBAL', month: 5, day: 1, title: '노동절', isLongHoliday: false },
+      { country: 'KR', month: 5, day: 5, title: '어린이날', isLongHoliday: false },
+      { country: 'KR', month: 6, day: 6, title: '현충일', isLongHoliday: false },
+      { country: 'HK', month: 7, day: 1, title: '홍콩 특별행정구 설립기념일', isLongHoliday: false },
+      { country: 'KR', month: 8, day: 15, title: '광복절', isLongHoliday: false },
+      { country: 'HK', month: 10, day: 1, title: '국경절', isLongHoliday: false },
+      { country: 'KR', month: 10, day: 3, title: '개천절', isLongHoliday: false },
+      { country: 'KR', month: 10, day: 9, title: '한글날', isLongHoliday: false },
+      { country: 'GLOBAL', month: 12, day: 25, title: '크리스마스', isLongHoliday: false },
+      { country: 'HK', month: 12, day: 25, title: '크리스마스 연휴', isLongHoliday: true },
+      { country: 'HK', month: 12, day: 26, title: '박싱데이 (연휴)', isLongHoliday: true }
+    ];
+
+    let currentTab = 'home';
+    let currentInputSubTab = 'onetime';
+    let showPastOnetime = false;
+    let annCalendarType = 'solar';
+
+    const now = new Date();
+    let calYear = now.getFullYear();
+    let calMonth = now.getMonth();
+    let selectedDateStr = formatDate(now);
+
+    const STORAGE_KEY = 'schedule_app_state_v1';
+    let state = {
+      recurring: [
+        { id: 'rc_1', title: '주간 경영 회의', freq: 'weekly', weekday: 1, monthday: 1, time: '09:00', endTime: '10:00', location: '홍콩', memo: '' },
+        { id: 'rc_2', title: 'NQs 주간 회의', freq: 'weekly', weekday: 1, monthday: 1, time: '10:30', endTime: '11:00', location: '홍콩', memo: '' },
+        { id: 'rc_3', title: 'CSO 주간 회의', freq: 'weekly', weekday: 5, monthday: 1, time: '10:00', endTime: '10:30', location: '홍콩', memo: '' }
+      ],
+      onetime: [
+        { id: 'ot_1', title: '분기 사업 점검', date: '2026-12-22', endDate: '', time: '14:00', endTime: '15:30', location: '회의실 A', memo: '' }
+      ],
+      anniversaries: [
+        { id: 'an_1', title: '창립기념일', calendarType: 'solar', month: 12, day: 28, memo: '' }
+      ],
+      holidayCountry: 'KR'
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            recurring: Array.isArray(parsed.recurring) ? parsed.recurring : state.recurring,
+            onetime: Array.isArray(parsed.onetime) ? parsed.onetime : state.onetime,
+            anniversaries: Array.isArray(parsed.anniversaries) ? parsed.anniversaries : state.anniversaries,
+            holidayCountry: (parsed.holidayCountry && parsed.holidayCountry !== 'BOTH') ? parsed.holidayCountry : 'KR'
+          };
+        }
+      } catch (e) {}
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    // ================= 유틸 함수 =================
+    function formatDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getWeekdayKo(dayIdx) {
+      return ['일', '월', '화', '수', '목', '금', '토'][dayIdx];
+    }
+
+    function timeToMinutes(t) {
+      if (!t || typeof t !== 'string') return 99999;
+      const parts = t.trim().split(':');
+      if (parts.length < 2) return 99999;
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      if (Number.isNaN(h) || Number.isNaN(m)) return 99999;
+      return h * 60 + m;
+    }
+
+    function formatTimeRange(start, end) {
+      if (!start) return '종일';
+      return end ? `${start} ~ ${end}` : start;
+    }
+
+    function normalizeTimeToken(tok) {
+      const s = String(tok || '').trim();
+      if (!s) return '';
+      const plusMatch = s.match(/^(.+?)(\+\d+)$/);
+      const suffix = plusMatch ? plusMatch[2] : '';
+      const core = plusMatch ? plusMatch[1].trim() : s;
+      const digits = core.replace(/:/g, '');
+      if (/^\d{4}$/.test(digits)) {
+        return `${digits.slice(0, 2)}:${digits.slice(2, 4)}${suffix}`;
+      }
+      if (/^\d{1,2}:\d{2}$/.test(core)) {
+        const [h, m] = core.split(':');
+        return `${String(h).padStart(2, '0')}:${m}${suffix}`;
+      }
+      return s;
+    }
+
+    function parseTimeRangeInput(raw) {
+      const text = String(raw || '').trim();
+      if (!text) return { time: '', endTime: '' };
+      const parts = text.split(/\s*[-~]\s*/);
+      const time = normalizeTimeToken(parts[0] || '');
+      const endTime = parts[1] ? normalizeTimeToken(parts[1]) : '';
+      return { time, endTime };
+    }
+
+    function formatTimeRangeForInput(start, end) {
+      if (!start) return '';
+      const s = start.replace(':', '');
+      if (!end) return s;
+      const e = end.replace(':', '');
+      return `${s}-${e}`;
+    }
+
+    function timeToMinutes(t) {
+      if (!t || typeof t !== 'string') return 99999;
+      const plusMatch = t.trim().match(/^(.+?)\+(\d+)$/);
+      const dayOffset = plusMatch ? parseInt(plusMatch[2], 10) * 1440 : 0;
+      const core = plusMatch ? plusMatch[1].trim() : t.trim();
+      const parts = core.split(':');
+      if (parts.length < 2) return 99999;
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      if (Number.isNaN(h) || Number.isNaN(m)) return 99999;
+      return dayOffset + h * 60 + m;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      setTimeout(() => el.classList.add('opacity-0'), 1800);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function sortEventsByTime(list) {
+      return [...list].sort((a, b) => {
+        const ta = timeToMinutes(a.time);
+        const tb = timeToMinutes(b.time);
+        if (ta !== tb) return ta - tb;
+        const ea = timeToMinutes(a.endTime);
+        const eb = timeToMinutes(b.endTime);
+        if (ea !== eb) return ea - eb;
+        return (a.title || '').localeCompare(b.title || '', 'ko');
+      });
+    }
+
+    function getEventsForDate(dateStr) {
+      const d = new Date(dateStr + 'T00:00:00');
+      const month = d.getMonth() + 1;
+      const day = d.getDate();
+      const wd = d.getDay();
+      const result = [];
+      // 공휴일 · 연휴 (선택된 단일 국가 기준)
+      FIXED_HOLIDAYS.forEach(h => {
+        if (h.month === month && h.day === day) {
+          if (h.country === 'GLOBAL' || h.country === state.holidayCountry) {
+            if (h.isLongHoliday) {
+              result.push({ type: 'longholiday', title: h.title, time: '', endTime: '', badge: '연휴' });
+            } else {
+              result.push({ type: 'holiday', title: h.title, time: '', endTime: '', badge: '공휴일' });
+            }
+          }
+        }
+      });
+
+      // 기념일 (양력 기준 표시, 음력은 메모로 표기)
+      state.anniversaries.forEach(a => {
+        if (a.calendarType === 'solar' && Number(a.month) === month && Number(a.day) === day) {
+          result.push({ type: 'anniversary', title: a.title, time: '', endTime: '', memo: a.memo, badge: '기념일' });
+        }
+      });
+
+      // 비정기 · 기간 일정
+      state.onetime.forEach(o => {
+        const start = o.date;
+        const end = o.endDate || o.date;
+        if (dateStr >= start && dateStr <= end) {
+          const isPeriod = end > start;
+          result.push({
+            id: o.id,
+            type: isPeriod ? 'period' : 'onetime',
+            startDate: start,
+            endDate: end,
+            title: o.title,
+            time: o.time,
+            endTime: o.endTime,
+            location: o.location,
+            memo: o.memo,
+            badge: isPeriod ? '기간 일정' : '비정기'
+          });
+        }
+      });
+
+      // 정기 일정
+      state.recurring.forEach(r => {
+        let match = false;
+        if (r.freq === 'daily') match = true;
+        else if (r.freq === 'weekly' && Number(r.weekday) === wd) match = true;
+        else if (r.freq === 'monthly' && Number(r.monthday) === day) match = true;
+        if (match) {
+          result.push({
+            type: 'recurring',
+            title: r.title,
+            time: r.time,
+            endTime: r.endTime,
+            location: r.location,
+            memo: r.memo,
+            badge: '정기'
+          });
+        }
+      });
+
+      return sortEventsByTime(result);
+    }
+
+    // ================= 탭 전환 (홈 - 입력 - 달력) =================
+    const TAB_ORDER = ['home', 'input', 'calendar'];
+
+    function switchTab(tab) {
+      currentTab = tab;
+      TAB_ORDER.forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-white text-indigo-600 shadow-sm';
+        } else {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900';
+        }
+      });
+      if (tab === 'home') renderHome();
+      if (tab === 'calendar') renderCalendar();
+      if (tab === 'input') {
+        renderOnetimeList();
+        renderRecurringList();
+        renderAnniversaryList();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchInputSubTab(sub) {
+      currentInputSubTab = sub;
+      const map = {
+        onetime: { panel: 'panel-onetime', btn: 'subtab-onetime', active: 'bg-emerald-50 text-emerald-700 border border-emerald-200' },
+        recurring: { panel: 'panel-recurring', btn: 'subtab-recurring', active: 'bg-indigo-50 text-indigo-700 border border-indigo-200' },
+        anniversary: { panel: 'panel-anniversary', btn: 'subtab-anniversary', active: 'bg-pink-50 text-pink-700 border border-pink-200' }
+      };
+      Object.entries(map).forEach(([k, v]) => {
+        document.getElementById(v.panel).classList.toggle('hidden', k !== sub);
+        document.getElementById(v.btn).className = `py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 ${k === sub ? v.active : 'text-slate-600 hover:bg-slate-50 border border-transparent'}`;
+      });
+    }
+
+    // 모바일 좌우 스와이프
+    let touchStartX = 0;
+    let touchStartY = 0;
+    document.addEventListener('touchstart', e => {
+      if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName)) return;
+      touchStartX = e.changedTouches[0].clientX;
+      touchStartY = e.changedTouches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchend', e => {
+      if (!touchStartX) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      touchStartX = 0;
+      if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx)) return;
+      const idx = TAB_ORDER.indexOf(currentTab);
+      if (dx < 0 && idx < TAB_ORDER.length - 1) switchTab(TAB_ORDER[idx + 1]);
+      if (dx > 0 && idx > 0) switchTab(TAB_ORDER[idx - 1]);
+    }, { passive: true });
+
+    // ================= 홈 렌더링 =================
+    function openCountryModal() {
+      document.getElementById('country-search').value = '';
+      renderCountryOptions();
+      document.getElementById('country-modal').classList.remove('hidden');
+    }
+
+    function closeCountryModal() {
+      document.getElementById('country-modal').classList.add('hidden');
+    }
+
+    function renderCountryOptions() {
+      const q = (document.getElementById('country-search').value || '').trim().toLowerCase();
+      const filtered = WORLD_COUNTRIES.filter(c => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q));
+      document.getElementById('country-list').innerHTML = filtered.map(c => {
+        const active = state.holidayCountry === c.code;
+        return `
+          <button type="button" onclick="setHolidayCountry('${c.code}')" class="w-full px-3.5 py-2.5 rounded-xl text-left text-sm font-bold flex items-center justify-between transition ${active ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'hover:bg-slate-50 text-slate-700 border border-transparent'}">
+            <span>${c.name}</span>
+            ${active ? '<span class="text-xs">✓</span>' : ''}
+          </button>
+        `;
+      }).join('') || '<p class="text-xs text-slate-400 py-4 text-center">검색 결과가 없습니다.</p>';
+    }
+
+    function setHolidayCountry(code) {
+      state.holidayCountry = code;
+      saveState();
+      closeCountryModal();
+      renderHome();
+      if (currentTab === 'calendar') renderCalendar();
+      const found = WORLD_COUNTRIES.find(c => c.code === code);
+      showToast(`공휴일 국가: ${found ? found.name : code}`);
+    }
+
+    function renderHome() {
+      const today = new Date();
+      const todayStr = formatDate(today);
+      const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+      const tomorrowStr = formatDate(tomorrow);
+      const nowMin = today.getHours() * 60 + today.getMinutes();
+
+      // 헤더 & 공휴일 국가 라벨
+      const todayLabel = `${todayStr} (${getWeekdayKo(today.getDay())})`;
+      const tomorrowLabel = `${tomorrowStr} (${getWeekdayKo(tomorrow.getDay())})`;
+      document.getElementById('header-today-label').textContent = todayLabel;
+      document.getElementById('home-today-date').textContent = todayLabel;
+      document.getElementById('home-tomorrow-date').textContent = tomorrowLabel;
+
+      const selectedCountry = WORLD_COUNTRIES.find(c => c.code === state.holidayCountry);
+      document.getElementById('hc-selected-label').textContent = selectedCountry ? selectedCountry.name : '대한민국 (한국)';
+
+      // 오늘 일정 (현재 시각 기준 이미 끝난 일정 제외, 종일 일정은 표시)
+      const todayEvents = getEventsForDate(todayStr).filter(ev => {
+        if (!ev.time) return true;
+        const endMin = ev.endTime ? timeToMinutes(ev.endTime) : timeToMinutes(ev.time);
+        return endMin >= nowMin;
+      });
+      document.getElementById('home-today-count').textContent = `${todayEvents.length}건`;
+      // 다가오는 주요 일정 (2주 이내, 정기 일정 제외 + 연휴/기간 일정 하나로 묶기)
+      const upcoming = [];
+      const seenLongHoliday = new Set();
+      const seenPeriod = new Set();
+
+      for (let i = 0; i <= 14; i++) {
+        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+        const ds = formatDate(d);
+        const dayEvents = getEventsForDate(ds).filter(ev => ev.type !== 'recurring');
+
+        dayEvents.forEach(ev => {
+          if (ev.type === 'period') {
+            if (seenPeriod.has(ev.id)) return;
+            seenPeriod.add(ev.id);
+            upcoming.push({
+              ...ev,
+              dateStr: `${ev.startDate} ~ ${ev.endDate}`,
+              dDay: i
+            });
+            return;
+          }
+
+          if (ev.type === 'holiday' || ev.type === 'longholiday') {
+            // 같은 연휴(공휴일+주말/연휴)가 이미 묶였으면 중복 추가 방지
+            if (seenLongHoliday.has(ds)) return;
+
+            // 앞뒤로 이어지는 공휴일·연휴·주말(토·일) 구간을 계산
+            let startDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            let endDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            let count = 1;
+
+            // 다음 날로 확장 (연휴/공휴일/토/일이면 묶음)
+            while (true) {
+              const next = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() + 1);
+              const nextStr = formatDate(next);
+              const nextWd = next.getDay();
+              const nextIsHoliday = getEventsForDate(nextStr).some(x => x.type === 'holiday' || x.type === 'longholiday');
+              if (nextIsHoliday || nextWd === 0 || nextWd === 6) {
+                endDate = next;
+                count++;
+                if (count >= 10) break;
+              } else {
+                break;
+              }
+            }
+
+            if (count >= 2) {
+              // 연휴 기간 날짜 모두 seen 처리
+              const cur = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+              while (cur <= endDate) {
+                seenLongHoliday.add(formatDate(cur));
+                cur.setDate(cur.getDate() + 1);
+              }
+              const sLabel = formatDate(startDate);
+              const eLabel = formatDate(endDate);
+              const baseTitle = ev.title.replace(/\s*연휴$/g, '').trim();
+              upcoming.push({
+                type: 'longholiday',
+                badge: '연휴',
+                title: `${baseTitle} ${count}일 연휴`,
+                dateStr: `${sLabel} ~ ${eLabel}`,
+                time: '',
+                endTime: '',
+                dDay: i
+              });
+              return;
+            }
+          }
+
+          upcoming.push({ ...ev, dateStr: ds, dDay: i });
+        });
+      }
+
+      document.getElementById('home-upcoming-count').textContent = `${upcoming.length}건`;
+      const upEl = document.getElementById('home-upcoming-list');
+      upEl.innerHTML = upcoming.length === 0
+        ? '<p class="text-xs text-slate-400 py-3 text-center">앞으로 2주 이내 주요 일정이 없습니다.</p>'
+        : upcoming.map(ev => {
+            const dLabel = ev.dDay === 0 ? '오늘' : `D-${ev.dDay}`;
+            const badgeColor = ev.type === 'longholiday' ? 'bg-orange-50 text-orange-700 border-orange-200'
+              : ev.type === 'holiday' ? 'bg-rose-50 text-rose-700 border-rose-200'
+              : ev.type === 'anniversary' ? 'bg-pink-50 text-pink-700 border-pink-200'
+              : ev.type === 'period' ? 'bg-purple-50 text-purple-700 border-purple-200'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            return `
+              <div class="p-3 rounded-xl border border-slate-100 bg-slate-50/60 flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${badgeColor}">${ev.badge}</span>
+                    <span class="text-[11px] font-bold text-slate-500">${ev.dateStr}</span>
+                    ${ev.time ? `<span class="text-[11px] text-slate-500">${formatTimeRange(ev.time, ev.endTime)}</span>` : ''}
+                  </div>
+                  <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(ev.title)}</div>
+                  ${ev.location ? `<div class="text-xs text-slate-500 mt-0.5">📍 ${escapeHtml(ev.location)}</div>` : ''}
+                </div>
+                <span class="text-[11px] font-extrabold px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 shrink-0">${dLabel}</span>
+              </div>
+            `;
+          }).join('');
+    }
+
+    function renderEventCardHtml(ev) {
+      const badgeColor = ev.type === 'longholiday' ? 'bg-orange-50 text-orange-700 border-orange-200'
+        : ev.type === 'holiday' ? 'bg-rose-50 text-rose-700 border-rose-200'
+        : ev.type === 'anniversary' ? 'bg-pink-50 text-pink-700 border-pink-200'
+        : ev.type === 'recurring' ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+        : ev.type === 'period' ? 'bg-purple-50 text-purple-700 border-purple-200'
+        : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      return `
+        <div class="p-3 rounded-xl border border-slate-100 bg-slate-50/60">
+          <div class="flex items-center gap-1.5 mb-1">
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${badgeColor}">${ev.badge}</span>
+            <span class="text-xs text-slate-500 font-medium">${formatTimeRange(ev.time, ev.endTime)}</span>
+          </div>
+          <div class="text-sm font-bold text-slate-900">${escapeHtml(ev.title)}</div>
+          ${ev.location ? `<div class="text-xs text-slate-500 mt-0.5">📍 ${escapeHtml(ev.location)}</div>` : ''}
+          ${ev.memo ? `<div class="text-xs text-slate-500 mt-0.5">📝 ${escapeHtml(ev.memo)}</div>` : ''}
+        </div>
+      `;
+    }
+
+    // ================= 비정기 일정 CRUD =================
+    function saveOnetime(e) {
+      e.preventDefault();
+      const id = document.getElementById('ot-id').value;
+      const { time, endTime } = parseTimeRangeInput(document.getElementById('ot-time-range').value);
+      const item = {
+        id: id || 'ot_' + Date.now(),
+        title: document.getElementById('ot-title').value.trim(),
+        date: document.getElementById('ot-date').value,
+        endDate: document.getElementById('ot-end-date').value || '',
+        time,
+        endTime,
+        location: document.getElementById('ot-location').value.trim(),
+        memo: ''
+      };
+      if (item.endDate && item.endDate < item.date) item.endDate = item.date;
+      if (id) state.onetime = state.onetime.map(x => x.id === id ? item : x);
+      else state.onetime.push(item);
+      saveState();
+      resetOnetimeForm();
+      renderOnetimeList();
+      renderHome();
+      showToast('비정기 일정이 저장되었습니다.');
+    }
+
+    function editOnetime(id) {
+      const o = state.onetime.find(x => x.id === id);
+      if (!o) return;
+      switchInputSubTab('onetime');
+      document.getElementById('ot-id').value = o.id;
+      document.getElementById('ot-title').value = o.title;
+      document.getElementById('ot-date').value = o.date;
+      document.getElementById('ot-end-date').value = o.endDate || '';
+      document.getElementById('ot-time-range').value = formatTimeRangeForInput(o.time, o.endTime);
+      document.getElementById('ot-location').value = o.location || '';
+      document.getElementById('onetime-form-title').textContent = '비정기 일정 수정';
+      document.getElementById('ot-cancel-btn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteOnetime(id) {
+      state.onetime = state.onetime.filter(x => x.id !== id);
+      saveState();
+      renderOnetimeList();
+      renderHome();
+      showToast('삭제되었습니다.');
+    }
+
+    function resetOnetimeForm() {
+      document.getElementById('ot-id').value = '';
+      document.getElementById('ot-title').value = '';
+      document.getElementById('ot-date').value = formatDate(new Date());
+      document.getElementById('ot-end-date').value = '';
+      document.getElementById('ot-time-range').value = '';
+      document.getElementById('ot-location').value = '';
+      document.getElementById('onetime-form-title').textContent = '비정기 · 기간 일정 등록';
+      document.getElementById('ot-cancel-btn').classList.add('hidden');
+    }
+
+    function togglePastOnetime() {
+      showPastOnetime = !showPastOnetime;
+      document.getElementById('past-onetime-list').classList.toggle('hidden', !showPastOnetime);
+      document.getElementById('past-onetime-arrow').textContent = showPastOnetime ? '▲' : '▼';
+    }
+
+    function renderOnetimeList() {
+      const todayStr = formatDate(new Date());
+      const upcoming = state.onetime
+        .filter(o => (o.endDate || o.date) >= todayStr)
+        .sort((a, b) => a.date !== b.date ? a.date.localeCompare(b.date) : timeToMinutes(a.time) - timeToMinutes(b.time));
+      const past = state.onetime
+        .filter(o => (o.endDate || o.date) < todayStr)
+        .sort((a, b) => a.date !== b.date ? b.date.localeCompare(a.date) : timeToMinutes(b.time) - timeToMinutes(a.time));
+
+      document.getElementById('onetime-count').textContent = `${upcoming.length}건`;
+      document.getElementById('onetime-list').innerHTML = upcoming.length === 0
+        ? '<p class="text-xs text-slate-400 py-3 text-center">예정된 비정기 일정이 없습니다.</p>'
+        : upcoming.map(o => onetimeRowHtml(o)).join('');
+
+      const pastWrap = document.getElementById('past-onetime-wrapper');
+      if (past.length > 0) {
+        pastWrap.classList.remove('hidden');
+        document.getElementById('past-onetime-label').textContent = `지난 일정 보기 (${past.length}건)`;
+        document.getElementById('past-onetime-list').innerHTML = past.map(o => onetimeRowHtml(o, true)).join('');
+      } else {
+        pastWrap.classList.add('hidden');
+      }
+    }
+
+    function onetimeRowHtml(o, isPast = false) {
+      const isPeriod = o.endDate && o.endDate > o.date;
+      const range = isPeriod ? `${o.date} ~ ${o.endDate}` : o.date;
+      const badgeClass = isPeriod
+        ? 'bg-purple-50 text-purple-700 border border-purple-200'
+        : 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+      return `
+        <div class="p-3.5 rounded-xl border ${isPast ? 'border-slate-200 bg-slate-50 opacity-75' : 'border-slate-200 bg-white'} flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${range}</span>
+              <span class="text-xs text-slate-500">${formatTimeRange(o.time, o.endTime)}</span>
+            </div>
+            <div class="text-sm font-bold text-slate-900">${escapeHtml(o.title)}</div>
+            ${o.location ? `<div class="text-xs text-slate-500 mt-0.5">📍 ${escapeHtml(o.location)}</div>` : ''}
+          </div>
+          <div class="flex items-center gap-2 shrink-0 text-xs font-bold">
+            <button onclick="editOnetime('${o.id}')" class="text-slate-600 hover:text-indigo-600">수정</button>
+            <button onclick="deleteOnetime('${o.id}')" class="text-rose-500 hover:text-rose-700">삭제</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // ================= 정기 일정 CRUD =================
+    function toggleRecurringFields() {
+      const freq = document.getElementById('rc-freq').value;
+      document.getElementById('rc-weekday-wrap').classList.toggle('hidden', freq !== 'weekly');
+      document.getElementById('rc-monthday-wrap').classList.toggle('hidden', freq !== 'monthly');
+    }
+
+    function saveRecurring(e) {
+      e.preventDefault();
+      const id = document.getElementById('rc-id').value;
+      const { time, endTime } = parseTimeRangeInput(document.getElementById('rc-time-range').value);
+      const item = {
+        id: id || 'rc_' + Date.now(),
+        title: document.getElementById('rc-title').value.trim(),
+        freq: document.getElementById('rc-freq').value,
+        weekday: Number(document.getElementById('rc-weekday').value),
+        monthday: Number(document.getElementById('rc-monthday').value) || 1,
+        time,
+        endTime,
+        location: document.getElementById('rc-location').value.trim(),
+        memo: ''
+      };
+      if (id) state.recurring = state.recurring.map(x => x.id === id ? item : x);
+      else state.recurring.push(item);
+      saveState();
+      resetRecurringForm();
+      renderRecurringList();
+      renderHome();
+      showToast('정기 일정이 저장되었습니다.');
+    }
+
+    function editRecurring(id) {
+      const r = state.recurring.find(x => x.id === id);
+      if (!r) return;
+      switchInputSubTab('recurring');
+      document.getElementById('rc-id').value = r.id;
+      document.getElementById('rc-title').value = r.title;
+      document.getElementById('rc-freq').value = r.freq;
+      document.getElementById('rc-weekday').value = r.weekday ?? 1;
+      document.getElementById('rc-monthday').value = r.monthday ?? 1;
+      document.getElementById('rc-time-range').value = formatTimeRangeForInput(r.time, r.endTime);
+      document.getElementById('rc-location').value = r.location || '';
+      toggleRecurringFields();
+      document.getElementById('recurring-form-title').textContent = '정기 일정 수정';
+      document.getElementById('rc-cancel-btn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteRecurring(id) {
+      state.recurring = state.recurring.filter(x => x.id !== id);
+      saveState();
+      renderRecurringList();
+      renderHome();
+      showToast('삭제되었습니다.');
+    }
+
+    function resetRecurringForm() {
+      document.getElementById('rc-id').value = '';
+      document.getElementById('rc-title').value = '';
+      document.getElementById('rc-freq').value = 'weekly';
+      document.getElementById('rc-weekday').value = '1';
+      document.getElementById('rc-monthday').value = '1';
+      document.getElementById('rc-time-range').value = '';
+      document.getElementById('rc-location').value = '';
+      toggleRecurringFields();
+      document.getElementById('recurring-form-title').textContent = '정기 일정 등록';
+      document.getElementById('rc-cancel-btn').classList.add('hidden');
+    }
+
+    function renderRecurringList() {
+      const freqOrder = { daily: 0, weekly: 1, monthly: 2 };
+      const weekdayOrder = w => (Number(w) === 0 ? 7 : Number(w)); // 월(1)~일(7)
+
+      const sorted = [...state.recurring].sort((a, b) => {
+        const fa = freqOrder[a.freq] ?? 9;
+        const fb = freqOrder[b.freq] ?? 9;
+        if (fa !== fb) return fa - fb;
+        if (a.freq === 'weekly') {
+          const wa = weekdayOrder(a.weekday);
+          const wb = weekdayOrder(b.weekday);
+          if (wa !== wb) return wa - wb;
+        }
+        if (a.freq === 'monthly') {
+          const ma = Number(a.monthday) || 1;
+          const mb = Number(b.monthday) || 1;
+          if (ma !== mb) return ma - mb;
+        }
+        return timeToMinutes(a.time) - timeToMinutes(b.time);
+      });
+
+      document.getElementById('recurring-count').textContent = `${sorted.length}건`;
+      document.getElementById('recurring-list').innerHTML = sorted.length === 0
+        ? '<p class="text-xs text-slate-400 py-3 text-center">등록된 정기 일정이 없습니다.</p>'
+        : sorted.map(r => {
+            const label = r.freq === 'daily' ? '매일'
+              : r.freq === 'weekly' ? `매주 ${getWeekdayKo(r.weekday)}`
+              : `매월 ${r.monthday}일`;
+            return `
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-white flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">${label}</span>
+                    <span class="text-xs text-slate-500">${formatTimeRange(r.time, r.endTime)}</span>
+                  </div>
+                  <div class="text-sm font-bold text-slate-900">${escapeHtml(r.title)}</div>
+                  ${r.location ? `<div class="text-xs text-slate-500 mt-0.5">📍 ${escapeHtml(r.location)}</div>` : ''}
+                </div>
+                <div class="flex items-center gap-2 shrink-0 text-xs font-bold">
+                  <button onclick="editRecurring('${r.id}')" class="text-slate-600 hover:text-indigo-600">수정</button>
+                  <button onclick="deleteRecurring('${r.id}')" class="text-rose-500 hover:text-rose-700">삭제</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+    }
+
+    // ================= 기념일 CRUD =================
+    function setAnnCalendarType(t) {
+      annCalendarType = t;
+      document.getElementById('ann-type-solar').className = t === 'solar'
+        ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-pink-600 shadow-sm'
+        : 'py-1.5 rounded-lg text-xs font-bold text-slate-500';
+      document.getElementById('ann-type-lunar').className = t === 'lunar'
+        ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-pink-600 shadow-sm'
+        : 'py-1.5 rounded-lg text-xs font-bold text-slate-500';
+    }
+
+    function saveAnniversary(e) {
+      e.preventDefault();
+      const id = document.getElementById('ann-id').value;
+      const item = {
+        id: id || 'an_' + Date.now(),
+        title: document.getElementById('ann-title').value.trim(),
+        calendarType: annCalendarType,
+        month: Number(document.getElementById('ann-month').value),
+        day: Number(document.getElementById('ann-day').value),
+        memo: ''
+      };
+      if (id) state.anniversaries = state.anniversaries.map(x => x.id === id ? item : x);
+      else state.anniversaries.push(item);
+      saveState();
+      resetAnniversaryForm();
+      renderAnniversaryList();
+      renderHome();
+      showToast('기념일이 저장되었습니다.');
+    }
+
+    function editAnniversary(id) {
+      const a = state.anniversaries.find(x => x.id === id);
+      if (!a) return;
+      switchInputSubTab('anniversary');
+      document.getElementById('ann-id').value = a.id;
+      document.getElementById('ann-title').value = a.title;
+      setAnnCalendarType(a.calendarType || 'solar');
+      document.getElementById('ann-month').value = a.month;
+      document.getElementById('ann-day').value = a.day;
+      document.getElementById('ann-form-title').textContent = '기념일 수정';
+      document.getElementById('ann-cancel-btn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteAnniversary(id) {
+      state.anniversaries = state.anniversaries.filter(x => x.id !== id);
+      saveState();
+      renderAnniversaryList();
+      renderHome();
+      showToast('삭제되었습니다.');
+    }
+
+    function resetAnniversaryForm() {
+      document.getElementById('ann-id').value = '';
+      document.getElementById('ann-title').value = '';
+      setAnnCalendarType('solar');
+      document.getElementById('ann-month').value = 1;
+      document.getElementById('ann-day').value = 1;
+      document.getElementById('ann-form-title').textContent = '기념일 등록';
+      document.getElementById('ann-cancel-btn').classList.add('hidden');
+    }
+
+    function renderAnniversaryList() {
+      const sorted = [...state.anniversaries].sort((a, b) => a.month !== b.month ? a.month - b.month : a.day - b.day);
+      document.getElementById('anniversary-count').textContent = `${sorted.length}건`;
+      document.getElementById('anniversary-list').innerHTML = sorted.length === 0
+        ? '<p class="text-xs text-slate-400 py-3 text-center">등록된 기념일이 없습니다.</p>'
+        : sorted.map(a => `
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-white flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-pink-50 text-pink-700 border border-pink-200">${a.calendarType === 'lunar' ? '음력' : '양력'} ${a.month}월 ${a.day}일</span>
+                <div class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(a.title)}</div>
+                ${a.memo ? `<div class="text-xs text-slate-500 mt-0.5">📝 ${escapeHtml(a.memo)}</div>` : ''}
+              </div>
+              <div class="flex items-center gap-2 shrink-0 text-xs font-bold">
+                <button onclick="editAnniversary('${a.id}')" class="text-slate-600 hover:text-indigo-600">수정</button>
+                <button onclick="deleteAnniversary('${a.id}')" class="text-rose-500 hover:text-rose-700">삭제</button>
+              </div>
+            </div>
+          `).join('');
+    }
+
+    // ================= 달력 렌더링 =================
+    function changeMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    }
+
+    function goToday() {
+      const t = new Date();
+      calYear = t.getFullYear();
+      calMonth = t.getMonth();
+      selectedDateStr = formatDate(t);
+      renderCalendar();
+    }
+
+    function selectDate(ds) {
+      selectedDateStr = ds;
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      document.getElementById('cal-month-label').textContent = `${calYear}년 ${calMonth + 1}월`;
+      const firstDay = new Date(calYear, calMonth, 1).getDay();
+      const lastDate = new Date(calYear, calMonth + 1, 0).getDate();
+      const todayStr = formatDate(new Date());
+
+      let cells = '';
+      for (let i = 0; i < firstDay; i++) cells += `<div class="h-14 sm:h-16"></div>`;
+
+      for (let d = 1; d <= lastDate; d++) {
+        const ds = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const evs = getEventsForDate(ds);
+        const isToday = ds === todayStr;
+        const isSel = ds === selectedDateStr;
+        const dots = evs.slice(0, 3).map(e => {
+          const c = e.type === 'longholiday' ? 'bg-orange-500'
+            : e.type === 'holiday' ? 'bg-rose-500'
+            : e.type === 'anniversary' ? 'bg-pink-500'
+            : e.type === 'recurring' ? 'bg-indigo-500'
+            : e.type === 'period' ? 'bg-purple-500'
+            : 'bg-emerald-500';
+          return `<span class="w-1.5 h-1.5 rounded-full ${c}"></span>`;
+        }).join('');
+        cells += `
+          <button onclick="selectDate('${ds}')" class="h-14 sm:h-16 rounded-xl border text-center flex flex-col items-center justify-center gap-1 transition ${isSel ? 'border-indigo-600 bg-indigo-50 font-extrabold' : 'border-slate-100 hover:bg-slate-50'}">
+            <span class="text-xs sm:text-sm ${isToday ? 'w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold' : 'text-slate-700'}">${d}</span>
+            <div class="flex items-center gap-0.5 h-1.5">${dots}</div>
+          </button>
+        `;
+      }
+      document.getElementById('cal-grid').innerHTML = cells;
+
+      // 선택 날짜 상세
+      const selEvs = getEventsForDate(selectedDateStr);
+      document.getElementById('selected-date-label').textContent = `${selectedDateStr} 일정`;
+      document.getElementById('selected-date-count').textContent = `${selEvs.length}건`;
+      document.getElementById('selected-date-list').innerHTML = selEvs.length === 0
+        ? '<p class="text-xs text-slate-400 py-3 text-center">이 날짜에 등록된 일정이 없습니다.</p>'
+        : selEvs.map(ev => renderEventCardHtml(ev)).join('');
+    }
+
+    // ================= 초기화 =================
+    window.onload = function () {
+      loadState();
+      resetOnetimeForm();
+      switchInputSubTab('onetime');
+      renderHome();
+      renderOnetimeList();
+      renderRecurringList();
+      renderAnniversaryList();
+      renderCalendar();
+    };
+  </script>
+</body>
+</html>
